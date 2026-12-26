@@ -9,7 +9,37 @@ import moteur_turf as mt
 
 
 MIME_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-COLONNES_TICKETS = arch.ENTETE_PARIS[:9] + ["Gain (€)", arch.ENTETE_PARIS[9]]
+_ENTETES_PARIS_DEFAUT = (
+    "Date",
+    "Reunion",
+    "Course",
+    "Distance",
+    "Type_Pari",
+    "Profil",
+    "Ticket",
+    "Mise_EUR",
+    "Resultat",
+    "Dépl. 1-2",
+)
+
+
+def _entetes_paris_compatibles():
+    entetes = getattr(arch, "ENTETE_PARIS", ())
+    if not isinstance(entetes, (list, tuple)):
+        entetes = ()
+    entetes = [str(valeur or "").strip() for valeur in entetes]
+    return [
+        entetes[index] if index < len(entetes) and entetes[index]
+        else valeur_defaut
+        for index, valeur_defaut in enumerate(_ENTETES_PARIS_DEFAUT)
+    ]
+
+
+ENTETES_PARIS_ARCHIVE = _entetes_paris_compatibles()
+COLONNES_TICKETS = (
+    ENTETES_PARIS_ARCHIVE[:9]
+    + ["Gain (€)", ENTETES_PARIS_ARCHIVE[9]]
+)
 
 
 def _cle_driver(valeur):
@@ -338,7 +368,7 @@ def _exporter_xlsx(tickets):
     classeur = openpyxl.Workbook()
     feuille = classeur.active
     feuille.title = "Tickets du jour"
-    feuille.append(arch.ENTETE_PARIS + ["Gain (€)"])
+    feuille.append(ENTETES_PARIS_ARCHIVE + ["Gain (€)"])
     for ticket in tickets:
         feuille.append(ticket[:9] + [ticket[10], ticket[9]])
     feuille.freeze_panes = "A2"
