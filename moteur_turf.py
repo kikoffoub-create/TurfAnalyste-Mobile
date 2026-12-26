@@ -85,24 +85,27 @@ def lire_reunions_trot(date_str):
     return res
 
 def lire_rapports_pmu(date_str, num_r, num_c):
-    rapports = {"sg": {}, "cp": {}, "cg": {}, "trio": 0.0}
+    rapports = {"sg": {}, "cp": {}, "cg": {}, "trio": 0.0, "trio_base": 0.0}
     try:
         rep = requests.get(f"{BASE_URL}{date_str}/R{num_r}/C{num_c}/rapports-definitifs?specialisation=INTERNET", timeout=6)
         if rep.status_code == 200:
             for pari in rep.json():
-                tp = pari.get("typePari", "")
+                tp = str(pari.get("typePari", "")).upper()
                 for r in pari.get("rapports", []):
                     div = (r.get("dividendePourUnEuro") or 0) / 100.0
                     comb = r.get("combinaison", [])
-                    if tp == "SIMPLE_GAGNANT" and len(comb) == 1:
+                    if tp in ("E_SIMPLE_GAGNANT", "SIMPLE_GAGNANT") and len(comb) == 1:
                         rapports["sg"][comb[0]] = div
                     elif tp == "COUPLE_PLACE" and len(comb) == 2:
                         rapports["cp"][tuple(sorted(comb))] = div
                     elif tp == "COUPLE_GAGNANT" and len(comb) == 2:
                         rapports["cg"][tuple(sorted(comb))] = div
-                    elif tp in ("TRIO", "TRIO_ORDRE") and div > 0:
-                        if tp == "TRIO" or rapports["trio"] == 0:
+                    elif tp in ("E_TRIO", "TRIO") and div > 0:
+                        if tp == "TRIO" or rapports["trio_base"] == 0:
+                            rapports["trio_base"] = div
                             rapports["trio"] = round(div / 2.0, 2)  # Flexi 50% (10 €)
+                    elif tp == "TRIO_ORDRE" and div > 0 and rapports["trio"] == 0:
+                        rapports["trio"] = round(div / 2.0, 2)
     except Exception:
         pass
     return rapports
@@ -121,7 +124,7 @@ def charger_courses_reunion(date_str, num_r, courses_trot, drivers_etoiles):
             notes.sort(key=lambda x: x["rg_gen"])
             arrivee = c.get("ordreArrivee", [])
             arr_flat = [a[0] for a in arrivee if a] if arrivee else []
-            rapports = lire_rapports_pmu(date_str, num_r, num_c) if arr_flat else {"sg": {}, "cp": {}, "cg": {}, "trio": 0.0}
+            rapports = lire_rapports_pmu(date_str, num_r, num_c) if arr_flat else {"sg": {}, "cp": {}, "cg": {}, "trio": 0.0, "trio_base": 0.0}
             resultat.append({
                 "num": num_c,
                 "libelle": c.get("libelle", ""),
